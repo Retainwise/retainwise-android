@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Surveys and answers are sent to your retainwise data region. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets kept answers be retried as soon as the network returns. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+      Voice notes need android.permission.RECORD_AUDIO, which this library does NOT declare: add it to your own
+      manifest only if you want the "Record a voice note" button. It is requested at runtime only when pressed.
+    -->
+
+    <application>
+        <!-- Invisible: asks for the microphone when someone taps "Record a voice note". -->
+        <activity
+            android:name="com.retainwise.ui.PermissionActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+    </application>
+</manifest>

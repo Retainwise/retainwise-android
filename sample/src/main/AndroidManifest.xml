@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Opt in to voice notes: without this line the "Record a voice note" button is never shown. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- usesCleartextTraffic: the sample talks to a local dev server over http://10.0.2.2. Never in a real app. -->
+    <application
+        android:name=".SampleApp"
+        android:allowBackup="false"
+        android:label="retainwise sample"
+        android:theme="@android:style/Theme.DeviceDefault.Light"
+        android:usesCleartextTraffic="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

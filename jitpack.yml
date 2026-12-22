@@ -1,0 +1,5 @@
+# JitPack (jitpack.io) builds a tag of this repository with this file. AGP 8 needs JDK 17.
+jdk:
+  - openjdk17
+install:
+  - ./gradlew :retainwise:publishToMavenLocal :retainwise-compose:publishToMavenLocal
