@@ -96,6 +96,58 @@ internal class IconDrawable(private val kind: Kind, color: Int, private val size
     override fun getIntrinsicHeight(): Int = sizePx
 }
 
+/** The retainwise mark (public/assets/brand/logo-mark.svg), always in the brand blue: the "Powered by" line. */
+internal class MarkDrawable(private val w: Int, private val h: Int) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2846EB.toInt(); style = Paint.Style.FILL }
+    private val path = Path()
+
+    override fun draw(canvas: Canvas) {
+        val x = bounds.width() / 80f
+        val y = bounds.height() / 60f
+        path.reset()
+        path.moveTo(40 * x, 0f); path.lineTo(0f, 40 * y); path.lineTo(23.6f * x, 40 * y); path.close()
+        path.moveTo(40 * x, 0f); path.lineTo(80 * x, 40 * y); path.lineTo(56 * x, 40 * y); path.lineTo(40 * x, 60 * y); path.close()
+        canvas.save()
+        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+        canvas.drawPath(path, paint)
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    override fun getIntrinsicWidth(): Int = w
+    override fun getIntrinsicHeight(): Int = h
+}
+
+/** A white tick on a green circle: the answer is given. */
+internal class TickDrawable(private val sizePx: Int) : Drawable() {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F9D55.toInt(); style = Paint.Style.FILL }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+
+    override fun draw(canvas: Canvas) {
+        val s = bounds.width().toFloat()
+        val x = bounds.left.toFloat()
+        val y = bounds.top.toFloat()
+        canvas.drawCircle(x + s / 2, y + s / 2, s / 2, fill)
+        line.strokeWidth = s * 0.09f
+        val p = Path()
+        p.moveTo(x + s * 0.30f, y + s * 0.52f); p.lineTo(x + s * 0.44f, y + s * 0.66f); p.lineTo(x + s * 0.71f, y + s * 0.37f)
+        canvas.drawPath(p, line)
+    }
+
+    override fun setAlpha(alpha: Int) { fill.alpha = alpha; line.alpha = alpha }
+    override fun setColorFilter(colorFilter: ColorFilter?) { fill.colorFilter = colorFilter; line.colorFilter = colorFilter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    override fun getIntrinsicWidth(): Int = sizePx
+    override fun getIntrinsicHeight(): Int = sizePx
+}
+
+
 /** The voice note waveform: 28 rounded bars, newest on the right while recording; played part in the brand colour. */
 internal class WaveView(context: Context, private val p: Palette) : View(context) {
     private var values = FloatArray(BARS)

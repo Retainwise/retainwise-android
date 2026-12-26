@@ -80,6 +80,22 @@ class ParserTest {
     }
 
     @Test
+    fun readsThePrivacyNotice() {
+        val n = SurveyParser.look(JSONObject("{\"privacy\": {\"url\": \"https://tidewell.io/privacy\", \"text\": \" We use your answers to improve our coffee. \"}}")).privacy
+        assertEquals("https://tidewell.io/privacy", n!!.url)
+        assertEquals("We use your answers to improve our coffee.", n.text)
+        assertEquals("", SurveyParser.look(JSONObject("{\"privacy\": {\"url\": \"https://tidewell.io/privacy\"}}")).privacy!!.text)
+        assertNull(SurveyParser.look(JSONObject("{}")).privacy)
+        for (bad in listOf("http://tidewell.io", "javascript:alert(1)", "https://a b", "")) {
+            assertNull(bad, SurveyParser.look(JSONObject().put("privacy", JSONObject().put("url", bad).put("text", "x"))).privacy)
+        }
+        assertEquals(
+            listOf("Privacy notice", "Avis de confidentialité", "Datenschutzhinweis", "Aviso de privacidad", "Privacy notice"),
+            listOf("en", "fr", "de", "es", "hi").map { Strings.resolve(it)["privacy"] },
+        )
+    }
+
+    @Test
     fun defaultsAndBadValuesAreSafe() {
         val s = Fixtures.survey(Fixtures.nps())
         assertTrue(s.look.modal)

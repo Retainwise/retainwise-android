@@ -19,6 +19,8 @@ class Engine(
     private val emit: (RetainwiseEvent) -> Unit,
     private val logger: Logger,
     clock: Clock = Clock { System.currentTimeMillis() },
+    /** Sends the recordings of voice notes. Null: none are taken, and people type. */
+    private val voice: VoiceUploads? = null,
 ) : SessionHost {
     private class Pending(val survey: Survey)
     private class Want(val key: String, val force: Boolean)
@@ -49,6 +51,7 @@ class Engine(
     /** After configure and the calls queued before it: send kept answers and check for a survey. */
     fun start() = enqueue("start") {
         flushOutbox()
+        voice?.flush()
         check(null, null, null)
     }
 
@@ -115,11 +118,13 @@ class Engine(
     /** The app came back to the foreground: like a page load, send kept answers and check again. */
     fun onForeground() = enqueue("foreground") {
         flushOutbox()
+        voice?.flush()
         check(null, null, null)
     }
 
     /** The network is back: retry kept answers now instead of waiting for the backoff. */
     fun onNetworkAvailable() = enqueue("network") {
+        voice?.flush()
         if (outbox.isEmpty()) return@enqueue
         retry?.cancel()
         retry = null
@@ -225,6 +230,12 @@ class Engine(
         sendKept("responses", body, "r:" + session.responseId, if (completed) "completed" else "answered", s.id, session.responseId)
     }
 
+    override fun voice(session: SurveySession, question: String, clip: VoiceClip) {
+        if (voice != null) voice.add(clip, session.responseId, question) else clip.file.delete()
+    }
+
+    override val takesVoice: Boolean get() = voice?.takesVoice ?: false
+
     override fun thanks(session: SurveySession) {
         emitSafely(RetainwiseEvent(RetainwiseEvent.Type.THANKS, session.survey.id))
     }
@@ -256,7 +267,9 @@ class Engine(
         } else if (r is ApiResult.Failed && r.retryable && !off) {
             outbox.put(key, path, body, event, surveyId, responseId)
             scheduleRetry()
+            return
         }
+        settled(responseId, body, r)
     }
 
     /** Sends kept items oldest first. Returns true when nothing is left. Stops at the first network failure. */
@@ -277,6 +290,7 @@ class Engine(
             }
             outbox.remove(e.key) // delivered, or a 4xx that would fail again: never retried
             if (r is ApiResult.Ok) delivered(e.event, e.surveyId, e.responseId)
+            settled(e.responseId, body, r)
         }
         if (outbox.isEmpty()) failures = 0
         return outbox.isEmpty()
@@ -293,6 +307,11 @@ class Engine(
                 flushOutbox()
             }
         })
+    }
+
+    /** A save the server took, or refused for good: its voice notes are sent now, or deleted. */
+    private fun settled(responseId: String?, body: JSONObject, r: ApiResult) {
+        if (responseId != null) voice?.answered(responseId, body.optJSONObject("answers"), r)
     }
 
     private fun delivered(event: String?, surveyId: String?, responseId: String?) {

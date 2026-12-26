@@ -9,7 +9,7 @@ question types, logic, look, languages and privacy rules.
 
 ## Status
 
-Version 0.1.0 is a beta. On every push, GitHub Actions runs the 66 unit tests, Android lint and the builds, then
+Version 0.2.0 is a beta. On every push, GitHub Actions runs the 81 unit tests, Android lint and the builds, then
 starts the sample app on an Android 14 emulator. It is served by [JitPack](https://jitpack.io) from this
 repository's tags. Maven Central (`com.retainwise:retainwise-android`) is planned.
 
@@ -33,9 +33,9 @@ Then the SDK:
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("com.github.retainwise.retainwise-android:retainwise-android:0.1.0")
+    implementation("com.github.retainwise.retainwise-android:retainwise-android:0.2.0")
     // Optional, for Jetpack Compose apps:
-    implementation("com.github.retainwise.retainwise-android:retainwise-compose:0.1.0")
+    implementation("com.github.retainwise.retainwise-android:retainwise-compose:0.2.0")
 }
 ```
 
@@ -52,7 +52,30 @@ own manifest; without it the "Record a voice note" button is never shown:
 <uses-permission android:name="android.permission.RECORD_AUDIO" />
 ```
 
-The microphone is asked for only when someone taps "Record a voice note".
+### Voice notes
+
+Open questions can offer "Record a voice note": you play it in retainwise and read it written out.
+
+- **When it records.** The microphone is asked for only when someone taps the button, and released as soon as they stop
+  (2 minutes at most). They can play the note, delete it or record it again. Nothing is sent until they press Next or
+  Submit. If they delete it or close the survey first, the recording is deleted.
+- **What is sent.** First the answer, as text: `Voice note (0:12)`, after anything typed. Then the recording (AAC in an
+  .m4a file, about 0.25 MB a minute), to your data region over https. It is stored encrypted there, and its words are
+  added to the answer.
+- **On a bad network.** The recording goes up on a thread of its own, so the survey and the other answers never wait for
+  it. If it fails it is tried again after 3, 15 and 60 seconds, then every 5 minutes, when the app is opened again and
+  when the network returns, for an hour. Offline, it waits with its answer and goes when that is saved, also after a
+  restart.
+- **If it never gets through,** the recording is deleted from the phone and the answer stays as text: you see
+  `Voice note (0:12)` with nothing to play. The server takes a recording for 2 hours after the survey's first saved
+  answer, so a phone that is offline for longer loses it.
+- **On the phone** it is a file in the app's cache, never in a backup. It is deleted once the server has it.
+- If retainwise can't take recordings, the button goes away and people type.
+
+Android shows its own words when it asks for the microphone; the line under the button says "Your voice note goes to
+Tidewell with your answer and is written out as text", with your workspace's name. The recording is personal data: in
+Google Play's Data safety form add **Voice or sound recordings** when you turn voice notes on, and make sure your privacy
+notice covers it.
 
 ## Quick start
 
@@ -131,7 +154,7 @@ Retainwise.identify(user.id, mapOf("email" to user.email), userHash = user.retai
 
 ## What it sends, and what it keeps
 
-- Every request carries the publishable key (`X-Retainwise-Key`), `X-Retainwise-Client: android/0.1.0`, the
+- Every request carries the publishable key (`X-Retainwise-Key`), `X-Retainwise-Client: android/0.2.0`, the
   anonymous id, your user id (after `identify`), and app facts: `platform: "android"`, the current `screen`,
   `app_version`, `os_version`, `device` (`phone` or `tablet`). No URL, no advertising id, no device id.
 - Stored in the app's private SharedPreferences (`com.retainwise`): the anonymous id, the user id and hash, the
@@ -139,8 +162,7 @@ Retainwise.identify(user.id, mapOf("email" to user.email), userHash = user.retai
 - Answers (and the display they belong to) that fail because of the network or a server error are kept and retried
   with backoff, on the next launch and when the network returns. A 4xx is never retried. Kept answers are dropped
   after a week.
-- Voice notes are recorded to the app's cache, can be played back, and are deleted when the survey moves on. The
-  audio never leaves the device; the answer saved is text: `Voice note (0:12)`, after anything typed.
+- A voice note's recording is sent after its answer, and kept in the app's cache only until then (see "Voice notes").
 
 ## Accessibility
 
@@ -148,7 +170,7 @@ TalkBack labels on every control, the screen reader moves to each new question, 
 size (the survey scrolls when it gets tall), every control is at least 48 dp, and NPS scales wrap to two rows on
 narrow phones so each point stays a full-size target.
 
-## Notes and limits (0.1.0)
+## Notes and limits (0.2.0)
 
 - Bottom sheet for every web position (`bottom-right`, `bottom-left`, `slide`, `banner`); `modal` is a centred card
   with a dimmed background. The sheet leaves your app usable behind it, like the web widget.

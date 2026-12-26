@@ -10,6 +10,7 @@ import com.retainwise.core.Config
 import com.retainwise.core.Engine
 import com.retainwise.core.ExecutorScheduler
 import com.retainwise.core.UrlConnectionTransport
+import com.retainwise.core.VoiceUploads
 import com.retainwise.internal.ActivityTracker
 import com.retainwise.internal.AndroidDevice
 import com.retainwise.internal.AndroidLogger
@@ -17,6 +18,7 @@ import com.retainwise.internal.AndroidStore
 import com.retainwise.internal.NetworkWatcher
 import com.retainwise.internal.TAG
 import com.retainwise.ui.SurveyPresenter
+import com.retainwise.ui.VoiceRecorder
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** Options for [Retainwise.configure]. */
@@ -72,15 +74,19 @@ object Retainwise {
                 (app as? Application)?.registerActivityLifecycleCallbacks(tracker)
                 val presenter = SurveyPresenter(tracker, host)
                 tracker.listener = presenter
+                val store = AndroidStore(app)
+                val http = UrlConnectionTransport()
+                val logger = AndroidLogger(options.debug)
                 val e = Engine(
                     config = config,
-                    store = AndroidStore(app),
-                    http = UrlConnectionTransport(),
+                    store = store,
+                    http = http,
                     scheduler = ExecutorScheduler(),
                     device = AndroidDevice(app),
                     presenter = presenter,
                     emit = ::dispatch,
-                    logger = AndroidLogger(options.debug),
+                    logger = logger,
+                    voice = VoiceUploads(config, store, http, ExecutorScheduler("retainwise-voice"), VoiceRecorder.directory(app), logger),
                 )
                 engine = e
                 tracker.onForeground = { e.onForeground() }

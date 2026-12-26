@@ -18,6 +18,14 @@ interface SessionHost {
     fun save(session: SurveySession, answers: JSONObject, completed: Boolean)
     fun thanks(session: SurveySession)
     fun closed(session: SurveySession, finished: Boolean)
+
+    /** The recording of the voice note in the answer saved next. The host owns the file from here. */
+    fun voice(session: SurveySession, question: String, clip: VoiceClip) {
+        clip.file.delete()
+    }
+
+    /** False when the server takes no recordings: people type instead. */
+    val takesVoice: Boolean get() = true
 }
 
 /**
@@ -72,13 +80,21 @@ class SurveySession(
 
     fun answer(id: String): Any? = answers[id]
 
+    /** May question i be answered with a voice note? The survey asks for one, and the server takes them. */
+    fun takesVoice(i: Int): Boolean = survey.questions[i].voice && host.takesVoice
+
     /**
      * Records the answer to step i (null, "" or an empty list skips it), saves the whole answer set, and returns
-     * the next step, or -1 when the survey should close.
+     * the next step, or -1 when the survey should close. [voice] is the recording of a voice note, when the answer
+     * has its label ([VoiceText.answer]): it is sent once the answer is saved, never before, then deleted.
      */
-    fun answer(i: Int, value: Any?): Int {
-        if (closed.get() || i < 0 || i >= survey.questions.size) return -1
+    fun answer(i: Int, value: Any?, voice: VoiceClip? = null): Int {
+        if (closed.get() || i < 0 || i >= survey.questions.size) {
+            voice?.file?.delete()
+            return -1
+        }
         val q = survey.questions[i]
+        if (voice != null) host.voice(this, q.id, voice) // before the save, whose reply says how to send it
         if (empty(value)) answers.remove(q.id) else answers[q.id] = value
         val n = flow.next(i, answers)
         val last = n < 0 || survey.questions[n].type.isEnd

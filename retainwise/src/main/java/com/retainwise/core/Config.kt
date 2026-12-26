@@ -9,7 +9,7 @@ class Config(
     val client: String = CLIENT,
 ) {
     companion object {
-        const val VERSION = "0.1.0"
+        const val VERSION = "0.2.0"
         const val CLIENT = "android/$VERSION"
         const val DEFAULT_HOST = "https://api.retainwise.io"
 

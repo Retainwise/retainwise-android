@@ -21,6 +21,7 @@ import com.retainwise.core.ContactCheck
 import com.retainwise.core.Links
 import com.retainwise.core.Question
 import com.retainwise.core.QuestionType
+import com.retainwise.core.VoiceClip
 import com.retainwise.core.VoiceText
 
 /** Builds each step inside the dialog: every question type the widget has, with the same rules. */
@@ -34,7 +35,7 @@ internal class Steps(private val d: SurveyDialog) {
 
     fun show(i: Int) {
         voice?.destroy()
-        voice = null // the audio of an answered question is never kept
+        voice = null // deletes a recording that was not sent
         busy = false
         d.hideKeyboard()
         s.index = i
@@ -51,10 +52,19 @@ internal class Steps(private val d: SurveyDialog) {
             main.addView(img, params(bottom = 12))
             d.loadImage(d.mediaUrl(q.image), img)
         }
+        if (q.type == QuestionType.THANKS) {
+            val tick = ImageView(ctx)
+            tick.setImageDrawable(TickDrawable(p.dp(44)))
+            tick.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            main.addView(tick, LinearLayout.LayoutParams(p.dp(44), p.dp(44)).apply { bottomMargin = p.dp(12) })
+        }
         val title = p.text(ctx, s.text(q.text), 17f, p.fg, bold = true)
         title.setPadding(0, 0, p.dp(36), 0) // clear of the close button
         if (Build.VERSION.SDK_INT >= 28) title.isAccessibilityHeading = true
         if (title.text.isNotEmpty()) main.addView(title, params())
+        // A thank-you without words of its own under it says that the answer went off.
+        val sent = if (q.type == QuestionType.THANKS && q.body.isNullOrEmpty()) s.string("sent") else ""
+        if (sent.isNotEmpty()) main.addView(p.text(ctx, sent, 14.5f, p.muted), params(top = 4))
         q.body?.let {
             val b = p.text(ctx, s.text(it), 14.5f, p.muted)
             main.addView(b, params(top = 4))
@@ -97,9 +107,12 @@ internal class Steps(private val d: SurveyDialog) {
 
     // ------------------------------------------------------------------ moving on
 
-    private fun answer(i: Int, value: Any?) {
-        if (d.gone) return
-        val n = s.answer(i, value)
+    private fun answer(i: Int, value: Any?, clip: VoiceClip? = null) {
+        if (d.gone) {
+            clip?.file?.delete()
+            return
+        }
+        val n = s.answer(i, value, clip)
         if (n < 0) d.userClose(true) else show(n)
     }
 
@@ -315,7 +328,8 @@ internal class Steps(private val d: SurveyDialog) {
         e.minLines = 3
         e.maxLines = 8
         e.gravity = Gravity.TOP or Gravity.START
-        e.hint = q.placeholder ?: s.string("type")
+        val offersVoice = s.takesVoice(i) && PermissionActivity.declared(ctx)
+        e.hint = VoiceText.placeholder(q.placeholder, offersVoice, s.string("type"))
         e.filters = arrayOf<InputFilter>(InputFilter.LengthFilter(5000))
         title.labelFor = e.id
         d.main.addView(e, params(top = 12))
@@ -325,7 +339,7 @@ internal class Steps(private val d: SurveyDialog) {
             val empty = e.text.toString().trim().isEmpty() && !(v != null && v.has())
             p.setEnabled(go, !waiting && !(q.required && empty))
         }
-        if (q.voice && PermissionActivity.declared(ctx)) {
+        if (offersVoice) {
             try {
                 val v = VoiceRecorder(ctx, p, s.strings, s.survey.org) { ready() }
                 voice = v
@@ -339,7 +353,7 @@ internal class Steps(private val d: SurveyDialog) {
         go.setOnClickListener {
             d.guard {
                 val v = voice
-                answer(i, if (v != null) v.answer(e.text.toString()) else VoiceText.answer(e.text.toString(), null))
+                answer(i, if (v != null) v.answer(e.text.toString()) else VoiceText.answer(e.text.toString(), null), v?.take())
             }
         }
         return go

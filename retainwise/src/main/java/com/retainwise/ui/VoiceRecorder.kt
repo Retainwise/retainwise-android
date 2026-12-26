@@ -3,6 +3,7 @@ package com.retainwise.ui
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.Activity
+import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
@@ -20,13 +21,15 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.retainwise.core.Strings
+import com.retainwise.core.VoiceClip
 import com.retainwise.core.VoiceText
 import java.io.File
 
 /**
  * "Record a voice note" under open questions with voice: true, as in the widget. The microphone is asked for only
- * when the button is pressed and released as soon as recording stops. The audio is a file in the app's cache that
- * never leaves the device and is deleted when the survey moves on; the answer sent is text, e.g. "Voice note (0:12)".
+ * when the button is pressed and released as soon as recording stops. The recording is a file in the app's cache: the
+ * person can play it, delete it or record again. It leaves the phone only when they send their answer ([take], then
+ * VoiceUploads) and is deleted when they don't. The answer itself is text, e.g. "Voice note (0:12)".
  */
 internal class VoiceRecorder(
     private val activity: Activity,
@@ -157,6 +160,14 @@ internal class VoiceRecorder(
     /** The text saved for this question: what they typed, then "Voice note (0:12)". */
     fun answer(typed: String): String = VoiceText.answer(typed, if (has()) secs else null)
 
+    /** Hands the recording over, to be sent with the answer: the file is no longer this recorder's to delete. */
+    fun take(): VoiceClip? {
+        if (!has()) return null
+        val f = file ?: return null
+        file = null
+        return VoiceClip(f, summary(48).map { Math.round(it * 100) })
+    }
+
     /** The app went to the background: never keep recording or playing nobody is looking at. */
     fun pause() {
         if (state == State.REC) end()
@@ -224,7 +235,9 @@ internal class VoiceRecorder(
         if (Build.VERSION.SDK_INT >= 31) MediaRecorder(activity) else MediaRecorder()
 
     private fun begin() {
-        val f = File(activity.cacheDir, "retainwise-voice-" + System.nanoTime() + ".m4a")
+        val dir = directory(activity)
+        dir.mkdirs()
+        val f = File(dir, "retainwise-voice-" + System.nanoTime() + ".m4a")
         val r = try {
             newRecorder()
         } catch (e: Exception) {
@@ -340,13 +353,13 @@ internal class VoiceRecorder(
     }
 
     /** The whole recording squeezed into the bars, scaled so a quiet voice still has a shape. */
-    private fun summary(): FloatArray {
-        val out = FloatArray(WaveView.BARS)
+    private fun summary(bars: Int = WaveView.BARS): FloatArray {
+        val out = FloatArray(bars)
         val n = levels.size
         var top = 0.0001f
-        for (j in 0 until WaveView.BARS) {
-            val a = j * n / WaveView.BARS
-            val b = Math.max(a + 1, (j + 1) * n / WaveView.BARS)
+        for (j in 0 until bars) {
+            val a = j * n / bars
+            val b = Math.max(a + 1, (j + 1) * n / bars)
             var m = 0f
             var k = a
             while (k < b && k < n) {
@@ -503,5 +516,10 @@ internal class VoiceRecorder(
             } catch (x: Throwable) {
             }
         }
+    }
+
+    companion object {
+        /** Recordings live here until they are sent or deleted: private to the app, never in a backup. */
+        fun directory(context: Context): File = File(context.cacheDir, "retainwise-voice")
     }
 }

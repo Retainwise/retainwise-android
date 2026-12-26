@@ -2,12 +2,16 @@ package com.retainwise.core
 
 import com.retainwise.RetainwiseEvent
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 
 /** Records every request; answers from a script per path (default 200 {}). */
 class FakeHttp : HttpTransport {
-    class Request(val url: String, val headers: Map<String, String>, val body: JSONObject) {
-        val path: String get() = url.substringAfter("/api/v1/")
+    class Request(val url: String, val headers: Map<String, String>, val raw: ByteArray) {
+        val path: String get() = url.substringAfter("/api/v1/").substringBefore('?')
+        /** What follows the ? (a voice note's facts). */
+        val query: Map<String, String> get() = url.substringAfter('?', "").split('&').filter { it.contains('=') }.associate { it.substringBefore('=') to it.substringAfter('=') }
+        val body: JSONObject = if (headers["Content-Type"] == "application/json") JSONObject(String(raw)) else JSONObject()
     }
 
     val requests = ArrayList<Request>()
@@ -27,8 +31,8 @@ class FakeHttp : HttpTransport {
 
     fun bodies(path: String): List<JSONObject> = requests.filter { it.path == path }.map { it.body }
 
-    override fun post(url: String, headers: Map<String, String>, body: String, timeoutMs: Int): HttpResponse {
-        val r = Request(url, headers, JSONObject(body))
+    override fun post(url: String, headers: Map<String, String>, body: ByteArray, timeoutMs: Int): HttpResponse {
+        val r = Request(url, headers, body)
         requests.add(r)
         if (offline) throw IOException("offline")
         val next = scripted[r.path]?.removeFirstOrNull() ?: return HttpResponse(200, "{}")
@@ -111,13 +115,17 @@ class QuietLogger : Logger {
 }
 
 /** An engine wired to fakes. */
-class Harness(val store: KeyValueStore = MemoryStore(), val http: FakeHttp = FakeHttp(), var clock: Long = 1_700_000_000_000L) {
+class Harness(val store: KeyValueStore = MemoryStore(), val http: FakeHttp = FakeHttp(), var clock: Long = 1_700_000_000_000L, recordings: File? = null) {
     val scheduler = ManualScheduler()
     val presenter = FakePresenter()
     val events = ArrayList<RetainwiseEvent>()
     val logger = QuietLogger()
+    private val config = Config("pk_test_abc123", "https://api.retainwise.io")
+    /** Its own queue, like its own thread in an app: it moves only when the test says so. */
+    val voiceThread = ManualScheduler()
+    val voice = recordings?.let { VoiceUploads(config, store, http, voiceThread, it, logger, Clock { clock + voiceThread.now }) }
     val engine = Engine(
-        config = Config("pk_test_abc123", "https://api.retainwise.io"),
+        config = config,
         store = store,
         http = http,
         scheduler = scheduler,
@@ -126,9 +134,11 @@ class Harness(val store: KeyValueStore = MemoryStore(), val http: FakeHttp = Fak
         emit = { events.add(it) },
         logger = logger,
         clock = Clock { clock + scheduler.now },
+        voice = voice,
     )
 
     init {
+        voiceThread.runAll()
         scheduler.runAll()
     }
 

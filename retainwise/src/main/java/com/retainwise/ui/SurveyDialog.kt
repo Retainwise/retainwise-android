@@ -15,7 +15,9 @@ import android.os.Looper
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.text.style.ImageSpan
 import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -37,7 +39,7 @@ import com.retainwise.core.SurveySession
 /**
  * One survey on screen over an Activity: a bottom sheet (every position but "modal") or a centred card ("modal"),
  * drawn with plain Views in a Dialog so any app can use it. Steps are built by [Steps]; this class owns the window,
- * the frame (logo, close button, "Powered by") and the open/close animation.
+ * the frame (logo, close button, privacy notice, "Powered by") and the open/close animation.
  */
 internal class SurveyDialog(
     val activity: Activity,
@@ -147,17 +149,36 @@ internal class SurveyDialog(
         frame.addView(closeButton, FrameLayout.LayoutParams(p.dp(48), p.dp(48), Gravity.TOP or Gravity.END))
         card.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        // The company's privacy notice: its own line, then "Privacy notice". The whole line opens the page in the browser.
+        val notice = look.privacy
+        if (notice != null) {
+            val before = if (notice.text.isEmpty()) "" else notice.text + " "
+            val text = SpannableString(before + session.string("privacy"))
+            text.setSpan(UnderlineSpan(), before.length, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val pn = p.text(activity, text, 12f, p.muted)
+            pn.gravity = Gravity.CENTER_VERTICAL
+            pn.minHeight = p.dp(48)
+            pn.setPadding(0, p.dp(6), p.dp(14), 0)
+            pn.setOnClickListener { guard { openUrl(notice.url) } }
+            pn.a11yRole(Button::class.java.name)
+            card.addView(pn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
         // Free plans show the badge (a link from our server); paid plans may hide it.
         val badge = look.badge
         if (look.poweredBy || badge != null) {
             val by = session.string("by") + " "
-            val text = SpannableString(by + "retainwise")
-            text.setSpan(StyleSpan(Typeface.BOLD), by.length, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            text.setSpan(ForegroundColorSpan(p.fg), by.length, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            val text = SpannableString(by + "  retainwise") // the first space is the blue mark
+            val mark = MarkDrawable(p.dp(13), p.dp(10))
+            mark.setBounds(0, 0, mark.intrinsicWidth, mark.intrinsicHeight)
+            text.setSpan(ImageSpan(mark, ImageSpan.ALIGN_BASELINE), by.length, by.length + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.setSpan(StyleSpan(Typeface.BOLD), by.length + 2, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text.setSpan(ForegroundColorSpan(p.fg), by.length + 2, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             val pw = p.text(activity, text, 12f, p.muted)
             pw.gravity = Gravity.CENTER
             pw.minHeight = p.dp(if (badge != null) 48 else 32)
             pw.setPadding(0, 0, p.dp(14), 0)
+            pw.contentDescription = by + "retainwise"
             if (badge != null) {
                 pw.setOnClickListener { guard { openUrl(badge) } }
                 pw.a11yRole(Button::class.java.name)

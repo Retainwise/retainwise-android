@@ -41,7 +41,7 @@ class TextTest {
         assertEquals("Los", t["next"])
         assertEquals("Senden", t["submit"])
         assertEquals("noch 1:30", Strings.fill(t.getValue("vLeft"), mapOf("time" to "1:30")))
-        assertEquals("Your voice note goes to Orbitly with your answer.", Strings.fill(Strings.resolve("en").getValue("vConsent"), mapOf("org" to "Orbitly")))
+        assertEquals("Your voice note goes to Orbitly with your answer and is written out as text.", Strings.fill(Strings.resolve("en").getValue("vConsent"), mapOf("org" to "Orbitly")))
         assertEquals("{x} stays", Strings.fill("{x} stays", emptyMap()))
     }
 

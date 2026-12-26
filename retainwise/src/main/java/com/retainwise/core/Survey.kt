@@ -63,6 +63,21 @@ class Question(
         }
 }
 
+/**
+ * The company's privacy notice, shown under the survey (`appearance.privacy`): an https link and an optional line of
+ * at most 160 characters.
+ */
+class PrivacyNotice private constructor(val url: String, val text: String) {
+    companion object {
+        private val URL_RE = Regex("^https://[^\\s\"'<>\\\\]+$", RegexOption.IGNORE_CASE)
+
+        fun of(url: String?, text: String?): PrivacyNotice? {
+            if (url == null || url.length > 500 || !URL_RE.matches(url)) return null
+            return PrivacyNotice(url, (text ?: "").trim().take(160))
+        }
+    }
+}
+
 /** The survey's look (`appearance` in the payload). `css` is web-only and ignored here. */
 class Look(
     val position: String = "bottom-right",
@@ -73,6 +88,7 @@ class Look(
     val font: String? = null,
     val logo: String? = null,
     val badge: String? = null,
+    val privacy: PrivacyNotice? = null,
 ) {
     /** "modal" is a centred card; every other position is a bottom sheet on a phone. */
     val modal: Boolean get() = position == "modal"

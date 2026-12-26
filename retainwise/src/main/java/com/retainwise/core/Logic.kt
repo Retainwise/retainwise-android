@@ -178,7 +178,7 @@ object ContactCheck {
     }
 }
 
-/** Voice notes: the audio stays on the device; the answer sent is text (docs/SDK.md, Voice notes). */
+/** Voice notes: the answer is this text; the recording follows it ([VoiceUploads], docs/SDK.md, Voice notes). */
 object VoiceText {
     const val MAX_SECONDS = 120
 
@@ -186,6 +186,12 @@ object VoiceText {
         val s = Math.max(0L, Math.round(seconds))
         return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
     }
+
+    private val ABOUT_VOICE = Regex("voice|vocal|sprach|voz", RegexOption.IGNORE_CASE)
+
+    /** The answer box's placeholder. One that talks about voice is not used when no voice note can be left. */
+    fun placeholder(own: String?, voice: Boolean, fallback: String): String =
+        if (own.isNullOrEmpty() || (!voice && ABOUT_VOICE.containsMatchIn(own))) fallback else own
 
     /** Whole seconds of a recording, at least 1. */
     fun seconds(secs: Double): Int = Math.max(1L, Math.round(secs)).toInt()

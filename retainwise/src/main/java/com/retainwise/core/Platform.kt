@@ -33,9 +33,9 @@ interface Scheduler {
 }
 
 /** One background thread. A ScheduledThreadPoolExecutor keeps FIFO order for tasks queued with no delay. */
-class ExecutorScheduler : Scheduler {
+class ExecutorScheduler(name: String = "retainwise") : Scheduler {
     private val pool = ScheduledThreadPoolExecutor(1, ThreadFactory { r ->
-        Thread(r, "retainwise").apply { isDaemon = true }
+        Thread(r, name).apply { isDaemon = true }
     })
 
     init {

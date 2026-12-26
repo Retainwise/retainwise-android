@@ -8,7 +8,9 @@ A release is a git tag. JitPack builds the tag with `jitpack.yml` the first time
 1. Set the version in `retainwise/build.gradle.kts`, `retainwise-compose/build.gradle.kts`,
    `com.retainwise.core.Config.VERSION` (it is also the `X-Retainwise-Client` header) and `CHANGELOG.md`.
 2. Push to `main` and wait for CI to pass.
-3. `git tag 0.1.1 && git push origin 0.1.1`, then open `https://jitpack.io/#retainwise/retainwise-android` and press
+   Before 1.0, also check a voice note by hand on a real phone: record, play, delete, record again, send, then hear it and
+   read it in retainwise. Send one in airplane mode too, then switch the network back on.
+3. `git tag 0.2.0 && git push origin 0.2.0`, then open `https://jitpack.io/#retainwise/retainwise-android` and press
    "Get it" on the tag to build it. Check the build log lists both artifacts.
 
 ## Maven Central (planned)

@@ -54,7 +54,7 @@ class QueueTest {
         h.run()
         for (r in h.http.requests) {
             assertEquals("pk_test_abc123", r.headers["X-Retainwise-Key"])
-            assertEquals("android/0.1.0", r.headers["X-Retainwise-Client"])
+            assertEquals("android/0.2.0", r.headers["X-Retainwise-Client"])
             assertEquals("application/json", r.headers["Content-Type"])
             assertTrue(r.url.startsWith("https://api.retainwise.io/api/v1/"))
         }

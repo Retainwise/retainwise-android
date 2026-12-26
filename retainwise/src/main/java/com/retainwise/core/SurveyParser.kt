@@ -125,6 +125,7 @@ object SurveyParser {
             font = Json.str(a, "font"),
             logo = Json.str(a, "logo")?.takeIf { Links.asset(it) },
             badge = if (badge != null && badge.startsWith("https://")) badge else null,
+            privacy = a.optJSONObject("privacy")?.let { PrivacyNotice.of(Json.str(it, "url"), Json.str(it, "text")) },
         )
     }
 }
